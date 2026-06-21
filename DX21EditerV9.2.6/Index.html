@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YAMAHA DX21 Web MIDI Editor</title>
+    <style>
+        :root {
+            --bg-color: #1e1e24;
+            --panel-color: #2a2a35;
+            --accent-color: #48cae4;
+            --text-color: #f4f4f9;
+            --border-color: #3f3f52;
+            --op-bg: #121216;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1, h2, h3 {
+            margin-top: 0;
+            color: var(--accent-color);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            font-family: inherit;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .tab-btn.active {
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+            border-color: var(--accent-color);
+        }
+
+        .tab-btn:not(.active) {
+            background-color: var(--panel-color);
+            color: var(--text-color);
+        }
+
+        .tab-btn:not(.active):hover {
+            background-color: var(--border-color);
+        }
+
+        .midi-setup {
+            background-color: var(--panel-color);
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        label {
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        select, input {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .panel {
+            background-color: var(--panel-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .algo-display-box {
+            background-color: #111;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 180px;
+        }
+
+        .eg-display-box {
+            background-color: #0c0c10;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .eg-svg { display: block; }
+
+        .algo-title {
+            font-size: 0.9em;
+            font-weight: bold;
+            color: var(--accent-color);
+            margin-bottom: 5px;
+        }
+
+        .section-sub-title {
+            font-size: 0.9em;
+            font-weight: bold;
+            color: #ffcc00;
+            margin: 0px 0 5px 0;
+            text-align: center;
+        }
+
+        .param-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+        }
+
+        .param-row span { width: 120px; }
+
+        .param-row input[type="range"] {
+            flex-grow: 1;
+            margin: 0 10px;
+        }
+
+        .param-row input[type="range"]:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .param-value {
+            min-width: 30px;
+            text-align: right;
+            font-family: monospace;
+            background: #111;
+            padding: 2px 5px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        .param-value.boolean-val { min-width: 35px; text-align: center; }
+        .param-value.freq-val { min-width: 75px; text-align: center; }
+
+        .monitor {
+            background-color: #111;
+            color: #00ffcc;
+            font-family: monospace;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 0.9em;
+            min-height: 1.2em;
+        }
+
+        .setup-guide {
+            margin-top: 30px;
+            padding: 15px;
+            background-color: rgba(72, 202, 228, 0.1);
+            border-left: 4px solid var(--accent-color);
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        .setup-guide ul {
+            margin: 5px 0 0 20px;
+            padding: 0;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>YAMAHA DX21 Web Editor</h1>
+    <div id="midi-status" style="color: #ff4d4d;">MIDI Disconnected</div>
+</header>
+
+<div class="tab-container">
+    <button id="tab-voice" class="tab-btn active">VOICE EDIT</button>
+    <button id="tab-function" class="tab-btn">FUNCTION CONTROL</button>
+</div>
+
+<section class="midi-setup">
+    <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+        <div>
+            <label for="midi-in" style="display: block; margin-bottom: 3px;">MIDI In (Synth ➡️ PC):</label>
+            <select id="midi-in"><option value="">Select Device</option></select>
+        </div>
+        <div>
+            <label for="midi-out" style="display: block; margin-bottom: 3px;">MIDI Out (PC ➡️ Synth):</label>
+            <select id="midi-out"><option value="">Select Device</option></select>
+        </div>
+        <div>
+            <label for="midi-channel" style="display: block; margin-bottom: 3px;">Channel:</label>
+            <select id="midi-channel">
+                <script>
+                    for(let i=1; i<=16; i++) {
+                        document.write(`<option value="${i-1}">CH ${i}</option>`);
+                    }
+                </script>
+            </select>
+        </div>
+    </div>
+</section>
+
+<div style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <button id="send-patch-btn" type="button" style="background-color: var(--accent-color); color: var(--bg-color); border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-family: inherit;">Send Edit Buffer to Synth</button>
+    <button id="request-1voice-btn" type="button" style="background-color: var(--panel-color); color: var(--text-color); border: 1px solid var(--border-color); padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-family: inherit;">Receive Current Voice</button>
+    <div style="flex-grow: 1;">
+        <div id="sysex-monitor" class="monitor" style="margin-top: 0;">MIDI Status Monitor</div>
+    </div>
+</div>
+
+<div id="page-voice" class="container">
+    <div class="panel">
+        <h2>Global / Common</h2>
+        <div class="param-row" style="border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 15px;">
+            <span style="font-weight: bold; color: var(--accent-color);">Voice Name</span>
+            <div style="flex-grow: 1; display: flex; justify-content: center;">
+                <input type="text" id="voice-name-input" maxlength="10" value="INIT VOICE" style="width: 150px; text-transform: uppercase; text-align: center; font-family: monospace; font-size: 1.1em; letter-spacing: 1px; font-weight: bold;">
+            </div>
+            <span class="param-value boolean-val" id="voice-name-len" style="color: var(--accent-color);">10</span>
+        </div>
+        <div class="algo-display-box">
+            <div class="algo-title" id="current-algo-title">ALGORITHM 1</div>
+            <div id="algo-svg-container"></div>
+        </div>
+        <div id="global-common-params"></div>
+        <div style="border-top: 2px solid var(--border-color); margin-top: 20px; padding-top: 15px;">
+            <div class="section-sub-title">PITCH EG</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 12px; margin-top: 5px; font-size: 0.85em;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-weight: bold; color: #ffcc00;">PEG Enable</span>
+                    <input type="checkbox" id="peg-enable" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: #ffcc00;">
+                    <span class="param-value boolean-val" id="peg-enable-val" style="color: #ffcc00; font-weight: bold;">ON</span>
+                </div>
+                <button id="peg-reset-btn" type="button" style="background-color: var(--border-color); color: var(--text-color); border: none; padding: 4px 10px; border-radius: 4px; font-size: 0.9em; cursor: pointer; font-weight: bold; font-family: sans-serif;">Reset</button>
+            </div>
+            <div class="eg-display-box">
+                <svg id="peg-svg" class="eg-svg" width="260" height="110"></svg>
+            </div>
+            <div id="global-peg-params"></div>
+        </div>
+    </div>
+    <div class="panel"><h2>Operator 1 (Carrier)</h2><div id="op1-params"></div></div>
+    <div class="panel"><h2>Operator 2</h2><div id="op2-params"></div></div>
+    <div class="panel"><h2>Operator 3</h2><div id="op3-params"></div></div>
+    <div class="panel"><h2>Operator 4 (Feedback OP)</h2><div id="op4-params"></div></div>
+</div>
+
+<div id="page-function" class="container" style="display: none;"></div>
+
+<section class="setup-guide">
+    <h3>⚠️ Required Settings to Sync DX21 Hardware</h3>
+    <p>Please configure the following on your DX21 unit to receive parameter changes:</p>
+    <ul>
+        <li><strong>Enable MIDI Switch:</strong> [FUNCTION] button ➡️ [3] (MIDI) ➡️ Ensure display shows "Midi Switch: ON".</li>
+        <li><strong>Enable System Info:</strong> [FUNCTION] button ➡️ [7] (SYS INFO) ➡️ Ensure display shows "Midi Sy Info: ON".</li>
+        <li><strong>Enter Edit Mode:</strong> Press the [COMPARE/EDIT] button. Ensure a small "e" is displayed in the top-left of the LCD.</li>
+    </ul>
+</section>
+
+<script>
+    const FREQ_RATIOS = ["0.50", "0.71", "0.78", "0.87", "1.00", "1.41", "1.57", "1.73", "2.00", "2.82", "3.00", "3.14", "3.46", "4.00", "4.24", "4.71", "5.00", "5.19", "5.65", "6.00", "6.28", "6.92", "7.00", "7.07", "7.85", "8.00", "8.48", "8.65", "9.00", "9.42", "9.89", "10.00", "10.38", "10.99", "11.00", "11.30", "12.00", "12.11", "12.56", "12.72", "13.00", "13.84", "14.00", "14.10", "14.13", "15.00", "15.55", "15.57", "15.70", "16.96", "17.27", "17.30", "18.37", "18.84", "19.03", "19.78", "20.41", "20.76", "21.20", "21.98", "22.49", "23.55", "24.22", "25.95"];
+    const DETUNE_LABELS = ["-3", "-2", "-1", "0", "0", "+1", "+2", "+3"];
+    const LFO_WAVES = ["SAW UP", "SQUARE", "TRIANGL", "S/HOLD"];
+
+    const ALGO_SVGS = [
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 70 32 L 70 100 M 70 122 L 70 135" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 70 10 A 10 10 0 1 1 85 21" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="55" y="10" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="26" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="55" y="40" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="56" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text><rect x="55" y="70" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="86" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="55" y="100" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="116" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 70 82 L 70 100 M 40 42 L 40 52 L 70 52 L 70 60 M 100 42 L 100 52 L 70 52 M 70 122 L 70 135" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 100 20 A 10 10 0 1 1 115 31" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="25" y="20" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="40" y="36" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text><rect x="85" y="20" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="100" y="36" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="55" y="60" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="76" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="55" y="100" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="116" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 40 42 L 40 60 M 40 82 L 40 92 L 70 92 L 70 100 M 100 82 L 100 92 L 70 92 M 70 122 L 70 135" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 100 60 A 10 10 0 1 1 115 71" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="25" y="20" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="40" y="36" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text><rect x="25" y="60" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="40" y="76" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="85" y="60" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="100" y="76" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="55" y="100" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="116" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 100 42 L 100 60 M 40 82 L 40 92 L 70 92 L 70 100 M 100 82 L 100 92 L 70 92 M 70 122 L 70 135" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 100 20 A 10 10 0 1 1 115 31" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="85" y="20" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="100" y="36" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="25" y="60" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="40" y="76" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="85" y="60" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="100" y="76" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text><rect x="55" y="100" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="116" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 40 72 L 40 90 M 100 72 L 100 90 M 40 112 L 40 122 L 70 122 L 70 135 M 100 112 L 100 122 L 70 122" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 100 50 A 10 10 0 1 1 115 61" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="25" y="50" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="40" y="66" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="85" y="50" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="100" y="66" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="25" y="90" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="40" y="106" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text><rect x="85" y="90" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="100" y="106" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 70 52 L 70 65 M 30 65 L 110 65 M 30 65 L 30 85 M 70 65 L 70 85 M 110 65 L 110 85 M 30 107 L 30 117 L 70 117 L 70 135 M 110 107 L 110 117 L 70 117 M 70 107 L 70 117" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 70 30 A 10 10 0 1 1 85 41" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="55" y="30" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="46" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="15" y="85" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="30" y="101" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text><rect x="55" y="85" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="101" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="95" y="85" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="110" y="101" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 110 57 L 110 85 M 30 107 L 30 117 L 70 117 L 70 135 M 110 107 L 110 117 L 70 117 M 70 107 L 70 117" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 110 35 A 10 10 0 1 1 125 46" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="95" y="35" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="110" y="51" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text><rect x="15" y="85" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="30" y="101" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text><rect x="55" y="85" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="70" y="101" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="95" y="85" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="110" y="101" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text></svg>`,
+        `<svg width="140" height="140" viewBox="0 0 140 140"><path d="M 25 92 L 25 110 L 70 110 L 70 135 M 56 92 L 56 110 M 87 92 L 87 110 M 118 92 L 118 110" stroke="var(--accent-color)" stroke-width="2" fill="none" /><path d="M 118 70 A 10 10 0 1 1 133 81" stroke="var(--accent-color)" stroke-width="2" fill="none" /><rect x="10" y="70" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="25" y="86" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">1</text><rect x="41" y="70" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="56" y="86" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">2</text><rect x="72" y="70" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="87" y="86" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">3</text><rect x="103" y="70" width="30" height="22" rx="3" fill="var(--op-bg)" stroke="var(--accent-color)" stroke-width="2"/><text x="118" y="86" font-family="monospace" font-size="12" fill="var(--text-color)" text-anchor="middle">4</text></svg>`
+    ];
+
+    const OP_PARAMS = [
+        { name: "Frequency (Ratio)", offset: 11, min: 0, max: 63, default: 4, isFreq: true }, 
+        { name: "Detune", offset: 12, min: 0, max: 7, default: 4, isDetune: true },
+        { name: "Attack Rate (AR)", offset: 0, min: 0, max: 31, default: 31, isEG: true }, 
+        { name: "Decay 1 Rate (D1R)", offset: 1, min: 0, max: 31, default: 31, isEG: true },
+        { name: "Decay 1 Level (D1L)", offset: 4, min: 0, max: 15, default: 15, isEG: true },
+        { name: "Decay 2 Rate (D2R)", offset: 2, min: 0, max: 31, default: 0, isEG: true },
+        { name: "Release Rate (RR)", offset: 3, min: 0, max: 15, default: 15, isEG: true },
+        { name: "Output Level", offset: 10, min: 0, max: 99, default: 0 }, 
+        { name: "KB Scaling Rate", offset: 6, min: 0, max: 3, default: 0 },
+        { name: "KB Scaling Level", offset: 5, min: 0, max: 99, default: 0 },
+        { name: "EG Bias Sens", offset: 7, min: 0, max: 7, default: 0 },
+        { name: "AM Enable", offset: 8, min: 0, max: 1, default: 0 }, 
+        { name: "Velocity Sens", offset: 9, min: 0, max: 7, default: 0 }
+    ];
+
+    const GLOBAL_PARAMS = [
+        { name: "Algorithm (1-8)", num: 52, min: 0, max: 7, default: 0, displayOffset: 1, isAlgo: true },
+        { name: "Feedback", num: 53, min: 0, max: 7, default: 0 },
+        { name: "LFO Speed", num: 54, min: 0, max: 99, default: 35 },
+        { name: "LFO Delay", num: 55, min: 0, max: 99, default: 0 },
+        { name: "LFO PMD", num: 56, min: 0, max: 99, default: 0 },
+        { name: "LFO AMD", num: 57, min: 0, max: 99, default: 0 },
+        { name: "LFO Sync", num: 58, min: 0, max: 1, default: 0 }, 
+        { name: "LFO Wave", num: 59, min: 0, max: 3, default: 0, isLFOWave: true }, 
+        { name: "Pitch Mod Sens (PMS)", num: 60, min: 0, max: 7, default: 3 },
+        { name: "Amp Mod Sens (AMS)", num: 61, min: 0, max: 3, default: 1 },
+        { name: "Pitch EG Rate 1 (PR1)", num: 87, min: 0, max: 99, default: 99, isPEG: true },
+        { name: "Pitch EG Rate 2 (PR2)", num: 88, min: 0, max: 99, default: 99, isPEG: true },
+        { name: "Pitch EG Rate 3 (PR3)", num: 89, min: 0, max: 99, default: 99, isPEG: true },
+        { name: "Pitch EG Level 1 (PL1)", num: 90, min: 0, max: 99, default: 50, isPEG: true },
+        { name: "Pitch EG Level 2 (PL2)", num: 91, min: 0, max: 99, default: 50, isPEG: true },
+        { name: "Pitch EG Level 3 (PL3)", num: 92, min: 0, max: 99, default: 50, isPEG: true }
+    ];
+
+    const FUNCTION_GROUPS = [
+        { title: "Play Mode & Tuning", params: [{ name: "Poly / Mono", num: 63, min: 0, max: 1, default: 0 }, { name: "Pitch Bend Range", num: 64, min: 0, max: 12, default: 4 }, { name: "Transpose", num: 62, min: 0, max: 48, default: 24, displayOffset: -24 }, { name: "Chorus", num: 70, min: 0, max: 1, default: 0 }] },
+        { title: "Portamento", params: [{ name: "Portamento Mode", num: 65, min: 0, max: 1, default: 0 }, { name: "Portamento Time", num: 66, min: 0, max: 99, default: 0 }, { name: "Portamento Foot SW", num: 69, min: 0, max: 1, default: 1 }] },
+        { title: "Foot Control", params: [{ name: "Foot Volume", num: 67, min: 0, max: 99, default: 99 }, { name: "Sustain Foot SW", num: 68, min: 0, max: 1, default: 1 }] },
+        { title: "Wheel Range", params: [{ name: "Wheel Pitch Mod", num: 71, min: 0, max: 99, default: 50 }, { name: "Wheel Amp Mod", num: 72, min: 0, max: 99, default: 0 }] },
+        { title: "Breath Range", params: [{ name: "Breath Pitch Mod", num: 73, min: 0, max: 99, default: 0 }, { name: "Breath Amp Mod", num: 74, min: 0, max: 99, default: 0 }, { name: "Breath Pitch Bias", num: 75, min: 0, max: 99, default: 50 }, { name: "Breath EG Bias", num: 76, min: 0, max: 99, default: 0 }] }
+    ];
+
+    const OP_BASES = { 1: 39, 2: 13, 3: 26, 4: 0 };
+    const PEG_PARAMS = [87, 88, 89, 90, 91, 92];
+    const PEG_DEFAULTS = { 87: 99, 88: 99, 89: 99, 90: 50, 91: 50, 92: 50 };
+
+    let midiInput = null;
+    let midiOutput = null;
+    let isSuppressMidi = false;
+
+    function updateAlgoDisplay(algoIndex) {
+        const container = document.getElementById('algo-svg-container');
+        const title = document.getElementById('current-algo-title');
+        const index = Math.max(0, Math.min(7, algoIndex));
+        title.textContent = `ALGORITHM ${index + 1}`;
+        container.innerHTML = ALGO_SVGS[index];
+    }
+
+    function getParamValue(paramNum) {
+        const el = document.querySelector(`[data-param="${paramNum}"]`);
+        if (!el) return 0;
+        return el.type === 'checkbox' ? (el.checked ? 1 : 0) : parseInt(el.value, 10);
+    }
+
+    function mapPitchLevel(level) { return level === 50 ? 50 : (level < 50 ? 50 + (50 - level) * 0.8 : 50 - (level - 50) * (40 / 49)); }
+
+    function updateEGDisplay(opNum) {
+        const svg = document.getElementById(`op${opNum}-eg-svg`);
+        if (!svg) return;
+        const base = OP_BASES[opNum];
+        const ar = getParamValue(base + 0), d1r = getParamValue(base + 1), d2r = getParamValue(base + 2), rr = getParamValue(base + 3), d1l = getParamValue(base + 4);
+        const t_ar = Math.max(0, (31 - ar) * 1.5), t_d1r = Math.max(3, (31 - d1r) * 1.5), t_gate = 50, t_rr = Math.max(0, (15 - rr) * 3);
+        const px0 = 15, px1 = px0 + t_ar, px2 = px1 + t_d1r, px3 = px2 + t_gate, px4 = px3 + t_rr;
+        const py2 = 90 - (d1l / 15) * 80;
+        let py3 = py2, hasDecayedToZero = false, x_zero = px2;
+        if (d2r > 0) { const t_decay = (32 - d2r) * 2.5; if (t_decay < t_gate) { hasDecayedToZero = true; x_zero = px2 + t_decay; py3 = 90; } else { py3 = py2 + (90 - py2) * (t_gate / t_decay); } }
+        const total_x = px4 - px0, targetWidth = 230, scale = targetWidth / (total_x || 1);
+        const s_px0 = px0, s_px1 = px0 + (px1 - px0) * scale, s_px2 = px0 + (px2 - px0) * scale, s_px3 = px0 + (px3 - px0) * scale, s_px4 = px0 + (px4 - px0) * scale, s_x_zero = px0 + (x_zero - px0) * scale;
+        let pathD = `M ${s_px0} 90 L ${s_px1} 10 L ${s_px2} ${py2}`;
+        if (hasDecayedToZero) { pathD += ` L ${s_x_zero} 90 L ${s_px3} 90`; } else { pathD += ` L ${s_px3} ${py3}`; }
+        pathD += ` L ${s_px4} 90`;
+        svg.innerHTML = `<line x1="10" y1="10" x2="250" y2="10" stroke="rgba(72, 202, 228, 0.08)" stroke-width="1" /><line x1="10" y1="36.6" x2="250" y2="36.6" stroke="rgba(72, 202, 228, 0.12)" stroke-width="1" /><line x1="10" y1="63.3" x2="250" y2="63.3" stroke="rgba(72, 202, 228, 0.12)" stroke-width="1" /><line x1="10" y1="90" x2="250" y2="90" stroke="rgba(72, 202, 228, 0.25)" stroke-width="1" /><line x1="50" y1="10" x2="50" y2="90" stroke="rgba(72, 202, 228, 0.04)" stroke-dasharray="2 2" /><line x1="100" y1="10" x2="100" y2="90" stroke="rgba(72, 202, 228, 0.04)" stroke-dasharray="2 2" /><line x1="150" y1="10" x2="150" y2="90" stroke="rgba(72, 202, 228, 0.04)" stroke-dasharray="2 2" /><line x1="200" y1="10" x2="200" y2="90" stroke="rgba(72, 202, 228, 0.04)" stroke-dasharray="2 2" /><line x1="${s_px0}" y1="10" x2="${s_px0}" y2="93" stroke="rgba(72, 202, 228, 0.3)" stroke-dasharray="3 3" /><line x1="${s_px3}" y1="10" x2="${s_px3}" y2="93" stroke="rgba(255, 77, 77, 0.3)" stroke-dasharray="3 3" /><path d="${pathD}" stroke="var(--accent-color)" stroke-width="2.5" fill="none" stroke-linejoin="round" /><circle cx="${s_px1}" cy="10" r="3" fill="var(--accent-color)" /><circle cx="${s_px2}" cy="${py2}" r="3" fill="var(--accent-color)" /><circle cx="${s_px3}" cy="${py3}" r="3" fill="#ff4d4d" /><text x="${s_px0}" y="103" font-size="8" fill="var(--accent-color)" font-family="sans-serif" text-anchor="middle" font-weight="bold">KEY ON</text><text x="${s_px3}" y="103" font-size="8" fill="#ff4d4d" font-family="sans-serif" text-anchor="middle" font-weight="bold">KEY OFF</text>`;
+    }
+
+    function updatePEGDisplay() {
+        const svg = document.getElementById('peg-svg');
+        if (!svg) return;
+        const pr1 = getParamValue(87), pr2 = getParamValue(88), pr3 = getParamValue(89), pl1 = getParamValue(90), pl2 = getParamValue(91), pl3 = getParamValue(92);
+        const t_pr1 = Math.max(3, (99 - pr1) * 0.8), t_pr2 = Math.max(3, (99 - pr2) * 0.8), t_pr3 = Math.max(3, (99 - pr3) * 0.8);
+        const total_x = t_pr1 + t_pr2 + 30 + t_pr3, targetWidth = 230, scale = targetWidth / (total_x || 1);
+        const px0 = 15, px1 = 15 + t_pr1 * scale, px2 = px1 + t_pr2 * scale, px3 = px2 + 30 * scale, px4 = px3 + t_pr3 * scale;
+        const py0 = mapPitchLevel(pl3), py1 = mapPitchLevel(pl1), py2 = mapPitchLevel(pl2), py4 = mapPitchLevel(pl3);
+        svg.innerHTML = `<line x1="10" y1="50" x2="250" y2="50" stroke="rgba(72, 202, 228, 0.25)" stroke-width="1.5" /><line x1="${px0}" y1="10" x2="${px0}" y2="93" stroke="rgba(72, 202, 228, 0.3)" stroke-dasharray="3 3" /><line x1="${px3}" y1="10" x2="${px3}" y2="93" stroke="rgba(255, 77, 77, 0.3)" stroke-dasharray="3 3" /><path d="M ${px0} ${py0} L ${px1} ${py1} L ${px2} ${py2} L ${px3} ${py2} L ${px4} ${py4}" stroke="#ffcc00" stroke-width="2.5" fill="none" stroke-linejoin="round" /><circle cx="${px1}" cy="${py1}" r="3" fill="#ffcc00" /><circle cx="${px2}" cy="${py2}" r="3" fill="#ffcc00" /><circle cx="${px3}" cy="${py2}" r="3" fill="#ff4d4d" />`;
+    }
+
+    function initUI() {
+        const commonCont = document.getElementById('global-common-params'), pegCont = document.getElementById('global-peg-params');
+        GLOBAL_PARAMS.forEach(p => { (p.isPEG ? pegCont : commonCont).appendChild(createParamRow(p.name, p.num, p.min, p.max, p.displayOffset || 0, p.isAlgo, false, false, p.default, p.isPEG, p.isLFOWave, false)); });
+        for (let opNum = 1; opNum <= 4; opNum++) {
+            const container = document.getElementById(`op${opNum}-params`);
+            const egBox = document.createElement('div'); egBox.className = 'eg-display-box'; egBox.innerHTML = `<svg id="op${opNum}-eg-svg" class="eg-svg" width="260" height="110"></svg>`; container.parentNode.insertBefore(egBox, container);
+            const opToggleRow = document.createElement('div'); opToggleRow.className = 'param-row'; opToggleRow.style = 'border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 12px;'; opToggleRow.innerHTML = `<span style="font-weight: bold; color: var(--accent-color);">OP Enable</span><div style="flex-grow: 1; display: flex; justify-content: center;"><input type="checkbox" id="op${opNum}-enable" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent-color);"></div><span class="param-value boolean-val" id="op${opNum}-enable-val" style="color: var(--accent-color);">ON</span>`; container.parentNode.insertBefore(opToggleRow, container);
+            const base = OP_BASES[opNum];
+            OP_PARAMS.forEach(p => { container.appendChild(createParamRow(p.name, base + p.offset, p.min, p.max, 0, false, p.isEG, p.isFreq, p.name === "Output Level" ? (opNum === 1 ? 99 : 0) : p.default, false, false, p.isDetune)); });
+            const enableCheck = opToggleRow.querySelector('input'), enableVal = opToggleRow.querySelector('.boolean-val');
+            enableCheck.addEventListener('change', (e) => {
+                const slider = document.querySelector(`input[data-param="${base + 10}"]`);
+                if (e.target.checked) { enableVal.textContent = "ON"; enableVal.style.color = "var(--accent-color)"; slider.value = e.target.dataset.prevVal || (opNum === 1 ? 99 : 0); slider.disabled = false; }
+                else { enableVal.textContent = "OFF"; enableVal.style.color = "#ff4d4d"; e.target.dataset.prevVal = slider.value; slider.value = 0; slider.disabled = true; }
+                slider.dispatchEvent(new Event('input'));
+            });
+            updateEGDisplay(opNum);
+        }
+        const funcPage = document.getElementById('page-function');
+        FUNCTION_GROUPS.forEach(g => { const p = document.createElement('div'); p.className = 'panel'; p.innerHTML = `<h2>${g.title}</h2>`; const c = document.createElement('div'); g.params.forEach(pr => c.appendChild(createParamRow(pr.name, pr.num, pr.min, pr.max, pr.displayOffset || 0, false, false, false, pr.default, false, false, false))); p.appendChild(c); funcPage.appendChild(p); });
+        document.getElementById('voice-name-input').addEventListener('input', e => { let n = e.target.value.toUpperCase().padEnd(10, ' '); for (let i = 0; i < 10; i++) sendDX21Param(77 + i, n.charCodeAt(i)); });
+        document.getElementById('peg-enable').addEventListener('change', e => { PEG_PARAMS.forEach(num => { const s = document.querySelector(`input[data-param="${num}"]`); if (e.target.checked) { s.value = e.target.dataset[`v${num}`] || PEG_DEFAULTS[num]; s.disabled = false; } else { e.target.dataset[`v${num}`] = s.value; s.value = PEG_DEFAULTS[num]; s.disabled = true; } s.dispatchEvent(new Event('input')); }); });
+        document.getElementById('peg-reset-btn').addEventListener('click', () => { PEG_PARAMS.forEach(num => { const s = document.querySelector(`input[data-param="${num}"]`); s.value = PEG_DEFAULTS[num]; s.dispatchEvent(new Event('input')); }); updatePEGDisplay(); });
+        const tV = document.getElementById('tab-voice'), tF = document.getElementById('tab-function'), pV = document.getElementById('page-voice'), pF = document.getElementById('page-function');
+        tV.addEventListener('click', () => { tV.className = 'tab-btn active'; tF.className = 'tab-btn'; pV.style.display = 'grid'; pF.style.display = 'none'; });
+        tF.addEventListener('click', () => { tF.className = 'tab-btn active'; tV.className = 'tab-btn'; pV.style.display = 'none'; pF.style.display = 'grid'; });
+        updateAlgoDisplay(0);
+        updatePEGDisplay();
+    }
+
+    function createParamRow(name, paramNum, min, max, displayOffset, isAlgo, isEG, isFreq, defaultVal, isPEG, isLFOWave, isDetune) {
+        const row = document.createElement('div'); row.className = 'param-row';
+        const label = document.createElement('span'); label.textContent = name; row.appendChild(label);
+        const isSwitch = (min === 0 && max === 1);
+        const controlWrapper = document.createElement('div'); controlWrapper.style = 'flex-grow: 1; display: flex; justify-content: center; align-items: center;';
+        const input = document.createElement('input'); input.dataset.param = paramNum;
+        const valSpan = document.createElement('span'); valSpan.className = 'param-value';
+        const initVal = defaultVal !== undefined ? defaultVal : min;
+        if (isSwitch) {
+            input.type = 'checkbox'; input.checked = (initVal === 1); input.style = 'width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent-color);';
+            const isPlayMode = (name === "Poly / Mono"), isPortaMode = (name === "Portamento Mode");
+            valSpan.className = 'param-value boolean-val';
+            const updateLabel = (v) => { if (isPortaMode) return v ? "FING" : "F.T."; if (isPlayMode) return v ? "MONO" : "POLY"; return v ? "ON" : "OFF"; };
+            valSpan.textContent = updateLabel(initVal);
+            controlWrapper.appendChild(input);
+            input.addEventListener('change', e => { const v = e.target.checked ? 1 : 0; valSpan.textContent = updateLabel(v); sendDX21Param(paramNum, v); });
+        } else {
+            input.type = 'range'; input.min = min; input.max = max; input.value = initVal; input.style = 'flex-grow: 1; margin: 0 10px;';
+            if (isFreq) { valSpan.className = 'param-value freq-val'; valSpan.textContent = `${FREQ_RATIOS[initVal]} (${initVal})`; }
+            else if (isLFOWave) { valSpan.className = 'param-value freq-val'; valSpan.textContent = LFO_WAVES[initVal]; }
+            else if (isDetune) { valSpan.className = 'param-value freq-val'; valSpan.textContent = `${DETUNE_LABELS[initVal]} (${initVal})`; }
+            else { valSpan.textContent = initVal + displayOffset; }
+            controlWrapper.appendChild(input);
+            input.addEventListener('input', e => {
+                const v = parseInt(e.target.value);
+                if (isFreq) valSpan.textContent = `${FREQ_RATIOS[v]} (${v})`;
+                else if (isLFOWave) valSpan.textContent = LFO_WAVES[v];
+                else if (isDetune) valSpan.textContent = `${DETUNE_LABELS[v]} (${v})`;
+                else valSpan.textContent = v + displayOffset;
+                if (isAlgo) updateAlgoDisplay(v);
+                if (isEG) { let op = paramNum < 13 ? 4 : (paramNum < 26 ? 2 : (paramNum < 39 ? 3 : 1)); updateEGDisplay(op); }
+                if (isPEG) updatePEGDisplay();
+                sendDX21Param(paramNum, v);
+            });
+            input.addEventListener('wheel', e => { if (input.disabled) return; e.preventDefault(); input.value = Math.max(min, Math.min(max, parseInt(input.value) + (e.deltaY < 0 ? 1 : -1))); input.dispatchEvent(new Event('input')); }, { passive: false });
+        }
+        row.appendChild(controlWrapper); row.appendChild(valSpan);
+        return row;
+    }
+
+    if (navigator.requestMIDIAccess) { navigator.requestMIDIAccess({ sysex: true }).then(onMIDISuccess, () => alert("MIDI Access Denied")); }
+    else { alert("Web MIDI not supported by this browser"); }
+
+    function onMIDISuccess(midiAccess) {
+        const sDiv = document.getElementById('midi-status'), sIn = document.getElementById('midi-in'), sOut = document.getElementById('midi-out');
+        sDiv.textContent = "MIDI Ready"; sDiv.style.color = "#48cae4";
+
+        function updatePorts() {
+            // Save currently selected device IDs
+            const currentInId = sIn.value;
+            const currentOutId = sOut.value;
+
+            sIn.innerHTML = '<option value="">Select Device</option>';
+            sOut.innerHTML = '<option value="">Select Device</option>';
+
+            for (let input of midiAccess.inputs.values()) {
+                const o = document.createElement('option');
+                o.value = input.id;
+                o.textContent = input.name || `MIDI In (${input.id})`;
+                sIn.appendChild(o);
+            }
+            for (let output of midiAccess.outputs.values()) {
+                const o = document.createElement('option');
+                o.value = output.id;
+                o.textContent = output.name || `MIDI Out (${output.id})`;
+                sOut.appendChild(o);
+            }
+
+            // Restore selection if device still exists
+            if (currentInId && midiAccess.inputs.has(currentInId)) sIn.value = currentInId;
+            if (currentOutId && midiAccess.outputs.has(currentOutId)) sOut.value = currentOutId;
+        }
+
+        updatePorts();
+        midiAccess.onstatechange = updatePorts;
+
+        sIn.addEventListener('change', e => {
+            if (midiInput) midiInput.onmidimessage = null;
+            midiInput = midiAccess.inputs.get(e.target.value);
+            if (midiInput) midiInput.onmidimessage = onMidiMessage;
+        });
+
+        sOut.addEventListener('change', e => {
+            midiOutput = midiAccess.outputs.get(e.target.value);
+        });
+    }
+
+    function onMidiMessage(event) {
+        const b = event.data;
+        if (b[0] === 0xF0 && b[1] === 0x43 && b[3] === 0x03) {
+            isSuppressMidi = true;
+            for (let i = 0; i < 93; i++) {
+                const val = b[6 + i];
+                const el = document.querySelector(`[data-param="${i}"]`);
+                if (el) {
+                    if (el.type === 'checkbox') el.checked = (val === 1);
+                    else el.value = val;
+                    el.dispatchEvent(new Event('input'));
+                }
+            }
+            let name = ""; for (let i = 0; i < 10; i++) name += String.fromCharCode(b[6 + 77 + i]);
+            document.getElementById('voice-name-input').value = name.trim();
+            isSuppressMidi = false;
+        }
+    }
+
+    function sendDX21Param(num, val) {
+        if (isSuppressMidi || !midiOutput) return;
+        const ch = parseInt(document.getElementById('midi-channel').value);
+        midiOutput.send([0xF0, 0x43, 0x10 + ch, 0x12, num, val, 0xF7]);
+    }
+
+    function transmitCurrentPatch() {
+        if (!midiOutput) return;
+        const vced = new Uint8Array(93), name = document.getElementById('voice-name-input').value.toUpperCase().padEnd(10, ' ');
+        for (let i = 0; i < 93; i++) vced[i] = (i >= 77 && i <= 86) ? name.charCodeAt(i - 77) : getParamValue(i);
+        let sum = 0; vced.forEach(v => sum += v);
+        const ch = parseInt(document.getElementById('midi-channel').value);
+        const msg = new Uint8Array([0xF0, 0x43, ch, 0x03, 0x00, 0x5D, ...vced, (128 - (sum & 0x7F)) & 0x7F, 0xF7]);
+        midiOutput.send(msg);
+    }
+
+    document.getElementById('send-patch-btn').addEventListener('click', e => {
+        e.preventDefault();
+        transmitCurrentPatch();
+    });
+
+    document.getElementById('request-1voice-btn').addEventListener('click', e => {
+        e.preventDefault();
+        if (midiOutput) {
+            const ch = parseInt(document.getElementById('midi-channel').value);
+            midiOutput.send([0xF0, 0x43, 0x20 + ch, 0x03, 0xF7]);
+        }
+    });
+
+    initUI();
+</script>
+</body>
+</html>
